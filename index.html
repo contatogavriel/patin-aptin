@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Painel do Patinete</title>
+<style>
+:root{--bg:#e8ebe9;--card:#fbfcfb;--ink:#15201d;--mute:#53605c;--line:#cbd2cf;--red:#c4261d;--go:#0b6b47;--warn:#7a4b00;--warnbg:#fff0cf}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding:max(16px,env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom))}
+main{max-width:520px;margin:0 auto;display:grid;gap:14px}
+h1{font-size:19px;margin:0}h2{font-size:17px;margin:0 0 10px}p{margin:0}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+#st{font-size:14px;color:var(--mute);text-align:right}
+.card{background:var(--card);border-radius:14px;padding:16px}
+.now{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.spd{font-size:84px;line-height:.95;font-weight:750;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.spd+span{color:var(--mute)}
+.sign{width:104px;height:104px;border-radius:50%;border:12px solid var(--red);background:#fff;color:#111;display:grid;place-items:center;font-size:38px;font-weight:750;font-variant-numeric:tabular-nums;flex:none}
+.cap{text-align:center;font-size:13px;color:var(--mute);margin-top:6px}
+dl{display:grid;grid-template-columns:1fr 1fr;gap:12px 16px;margin:0}
+dt{font-size:14px;color:var(--mute)}dd{margin:0;font-size:20px;font-weight:650;font-variant-numeric:tabular-nums}
+button,input{font:inherit}
+button{min-height:48px;border-radius:12px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600;padding:10px 14px;width:100%}
+button.main{background:var(--go);border-color:var(--go);color:#fff}
+button:disabled{opacity:.45}button:focus-visible,input:focus-visible{outline:3px solid #2b6cb0;outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.row{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px}
+.set{padding:14px 0;border-top:1px solid var(--line)}.set:first-of-type{border-top:0;padding-top:0}.set:last-child{padding-bottom:0}
+.set>p:first-child{font-weight:600;margin-bottom:8px}.set small{display:block;color:var(--mute);font-size:14px;margin-top:8px}
+input[type=range]{width:100%;height:40px;accent-color:var(--go)}
+input[type=text]{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;padding:10px;background:#fff;color:var(--ink)}
+.note{background:var(--warnbg);color:var(--warn);border-radius:14px;padding:14px 16px}.note b{display:block}
+.note.ok{background:#dcefe6;color:#07442d}
+#msg{position:sticky;bottom:12px;background:var(--ink);color:#fff;border-radius:12px;padding:14px 16px}
+pre{font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-all;max-height:260px;overflow:auto;margin:10px 0}
+summary{font-weight:600;min-height:32px;cursor:pointer}
+dialog{border:0;border-radius:16px;padding:20px;max-width:360px;width:calc(100% - 32px);color:var(--ink)}dialog::backdrop{background:#0008}dialog p{margin-bottom:16px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Painel do Patinete</h1><span id="st" role="status">Desconectado</span></header>
+
+<div id="nobt" class="note" hidden><b>Este navegador não tem Bluetooth</b>No iPhone, abra este mesmo endereço no app Bluefy. No Android ou no computador, use o Chrome.</div>
+
+<section id="intro" class="card">
+<h2>Conectar</h2>
+<p style="margin-bottom:14px">Ligue o patinete, fique perto dele e feche o app da Segway. Se ele apitar, aperte o botão de ligar uma vez, rápido.</p>
+<button id="go" class="main">Conectar patinete</button>
+<details style="margin-top:14px"><summary>Conectou mas não respondeu?</summary>
+<p style="margin:8px 0">Digite o nome Bluetooth original do patinete, igual aparece na lista, e tente de novo.</p>
+<input id="nm" type="text" aria-label="Nome Bluetooth do patinete" autocomplete="off" autocapitalize="off" placeholder="Nome Bluetooth"></details>
+</section>
+
+<div id="panel" hidden style="display:grid;gap:14px">
+<section class="card now"><div><div class="spd" id="v">–</div><span>km/h agora</span></div>
+<div><div class="sign" id="lim">–</div><div class="cap">limite atual</div></div></section>
+<div id="diag" class="note" hidden></div>
+<section class="card"><h2>Monitoramento</h2><dl id="mon"></dl></section>
+<section class="card" id="ctl"><h2>Ajustes</h2>
+<div class="set"><p>Modo de condução</p><div class="row" id="mode"><button data-v="1">ECO</button><button data-v="0">Normal</button><button data-v="2">Sport</button></div></div>
+<div class="set"><p>Limitador de velocidade</p><div class="row" id="lock"><button data-v="1">Ligado</button><button data-v="0">Desligado</button></div></div>
+<div class="set"><p>Limite: <output id="so">25</output> km/h</p><input id="sl" type="range" min="10" max="32" value="25" aria-label="Limite de velocidade em km/h">
+<div class="row"><button id="setN" class="main">Aplicar no Normal</button><button id="setE">Aplicar no ECO</button></div>
+<small>Vai até 32 km/h. Acima disso, na rua, o patinete passa a precisar de placa e habilitação.</small></div>
+<div class="set"><p>Freio regenerativo</p><div class="row" id="kers"><button data-v="0">Fraco</button><button data-v="1">Médio</button><button data-v="2">Forte</button></div></div>
+<div class="set"><p>Piloto automático</p><div class="row" id="cruise"><button data-v="1">Ligado</button><button data-v="0">Desligado</button></div></div>
+<div class="set"><p>Lanterna traseira sempre acesa</p><div class="row" id="tail"><button data-v="1">Ligada</button><button data-v="0">Desligada</button></div></div>
+<div class="set"><button id="undo">Voltar aos valores originais</button><small>São os valores lidos na primeira conexão.</small></div>
+</section>
+<button id="bye">Desconectar</button>
+</div>
+
+<details class="card"><summary>Diagnóstico</summary><pre id="log"></pre><div class="row"><button id="scan" disabled>Testar módulos</button><button id="copy">Copiar</button></div></details>
+<div id="msg" role="alert" hidden></div>
+</main>
+<dialog id="dlg"><p id="dt"></p><div class="row"><button id="dn">Cancelar</button><button id="dy" class="main">Aplicar</button></div></dialog>
+
+<script>
+"use strict";
+/* ---------- Criptografia (AES-128, SHA-1) ---------- */
+const SB=(()=>{const s=new Uint8Array(256);let p=1,q=1;do{p=(p^(p<<1)^(p&128?0x11b:0))&255;q^=q<<1;q^=q<<2;q^=q<<4;q&=255;if(q&128)q^=9;
+ const r=n=>((q<<n)|(q>>(8-n)))&255;s[p]=q^r(1)^r(2)^r(3)^r(4)^0x63}while(p!==1);s[0]=0x63;return s})();
+function aes(block,key){const w=new Uint8Array(176);w.set(key);let rc=1;
+ for(let i=16;i<176;i+=4){let t=[...w.slice(i-4,i)];if(i%16===0){t=[SB[t[1]]^rc,SB[t[2]],SB[t[3]],SB[t[0]]];rc=(rc<<1)^(rc&128?0x11b:0)}for(let j=0;j<4;j++)w[i+j]=w[i-16+j]^t[j]}
+ let s=Uint8Array.from(block,(b,i)=>b^w[i]);const x=a=>((a<<1)^(a&128?0x1b:0))&255;
+ for(let r=1;r<=10;r++){const n=new Uint8Array(16);for(let c=0;c<4;c++)for(let j=0;j<4;j++)n[c*4+j]=SB[s[((c+j)%4)*4+j]];
+  if(r<10)for(let c=0;c<4;c++){const a=[...n.slice(c*4,c*4+4)],t=a[0]^a[1]^a[2]^a[3];for(let j=0;j<4;j++)n[c*4+j]=a[j]^t^x(a[j]^a[(j+1)%4])}
+  for(let i=0;i<16;i++)n[i]^=w[r*16+i];s=n}return s}
+function sha1(m){const L=m.length,N=((L+8>>6)+1)*64,b=new Uint8Array(N);b.set(m);b[L]=128;const d=new DataView(b.buffer);d.setUint32(N-4,L*8);
+ const h=[0x67452301,0xefcdab89,0x98badcfe,0x10325476,0xc3d2e1f0],R=(v,n)=>(v<<n)|(v>>>(32-n));
+ for(let o=0;o<N;o+=64){const w=[];for(let i=0;i<80;i++)w[i]=i<16?d.getUint32(o+i*4):R(w[i-3]^w[i-8]^w[i-14]^w[i-16],1);let[a,e,c,f,g]=h;
+  for(let i=0;i<80;i++){const[q,k]=i<20?[(e&c)|(~e&f),0x5a827999]:i<40?[e^c^f,0x6ed9eba1]:i<60?[(e&c)|(e&f)|(c&f),0x8f1bbcdc]:[e^c^f,0xca62c1d6];
+   const t=(R(a,5)+q+g+k+w[i])|0;g=f;f=c;c=R(e,30);e=a;a=t}[a,e,c,f,g].forEach((v,i)=>h[i]=(h[i]+v)|0)}
+ const o=new Uint8Array(20),v=new DataView(o.buffer);h.forEach((x,i)=>v.setInt32(i*4,x));return o}
+const hex=a=>[...a].map(b=>b.toString(16).padStart(2,"0")).join(" ");
+const FW=Uint8Array.from([0x97,0xcf,0xb8,2,0x84,0x41,0x43,0xde,0x56,0,0x2b,0x3b,0x34,0x78,0x0a,0x5d]),Z=new Uint8Array(16);
+const sum=a=>{const n=~a.reduce((x,y)=>x+y,0);return[n&255,n>>8&255]};
+class NB{
+ constructor(name,fw){this.name=new TextEncoder().encode(name).slice(0,16);this.fw=fw;this.it=0;this.ble=null;this.k(this.name,fw)}
+ k(a,b){const m=new Uint8Array(32);m.set(a.slice(0,16));m.set(b.slice(0,16),16);this.key=sha1(m).slice(0,16)}
+ setBle(b){this.ble=Uint8Array.from(b);this.it=Math.max(1,this.it);this.k(this.name,this.ble)}
+ setApp(a){this.k(a,this.ble)}
+ blk(t,last,it){const n=new Uint8Array(16);n[0]=t;new DataView(n.buffer).setUint32(1,it);n.set(this.ble.slice(0,8),5);n[15]=last;return n}
+ ctr(d,it){const o=new Uint8Array(d.length);for(let i=0;i<d.length;i+=16){const ks=aes(it?this.blk(1,i/16+1,it):this.fw,this.key);for(let j=i;j<Math.min(i+16,d.length);j++)o[j]=d[j]^ks[j-i]}return o}
+ mac(f,it){let x=aes(this.blk(0x59,f.length-3,it),this.key);const ab=c=>{const b=new Uint8Array(16);b.set(c);x=aes(b.map((v,i)=>v^x[i]),this.key)};
+  ab(f.slice(0,3));for(let i=3;i<f.length;i+=16)ab(f.slice(i,i+16));const s=aes(this.blk(1,0,it),this.key);return x.slice(0,4).map((v,i)=>v^s[i])}
+ enc(f){const p=f.slice(3);if(!this.ble)return Uint8Array.from([...f.slice(0,3),...this.ctr(p,0),0,0,...sum(p),0,0]);
+  const it=++this.it;return Uint8Array.from([...f.slice(0,3),...this.ctr(p,it),...this.mac(f,it),it>>8&255,it&255])}
+ dec(r){const n=r.length,w=r[n-2]<<8|r[n-1],p=r.slice(3,n-6),tag=r.slice(n-6,n-2);
+  if(!this.ble||w===0){const f=Uint8Array.from([...r.slice(0,3),...this.ctr(p,0)]);return f}
+  let it=(this.it&~0xffff)+w;if(it+0x8000<this.it)it+=0x10000;const f=Uint8Array.from([...r.slice(0,3),...this.ctr(p,it)]),m=this.mac(f,it);
+  if(!m.every((v,i)=>v===tag[i]))return null;if(it>this.it)this.it=it;return f}
+}
+
+/* ---------- Conexão ---------- */
+const $=i=>document.getElementById(i),sleep=t=>new Promise(r=>setTimeout(r,t));
+const UART=[{s:"6e400001-b5a3-f393-e0a9-e50e24dcca9e",w:"6e400002-b5a3-f393-e0a9-e50e24dcca9e",n:"6e400003-b5a3-f393-e0a9-e50e24dcca9e"},
+ {s:"6e400001-0000-0000-006e-696e65626f74",w:"6e400002-0000-0000-006e-696e65626f74",n:"6e400004-0000-0000-006e-696e65626f74"}];
+const logs=[];function log(t){logs.push(new Date().toLocaleTimeString("pt-BR")+" "+t);if(logs.length>400)logs.shift();$("log").textContent=logs.join("\n");$("log").scrollTop=1e9}
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let dev,wr,nt,cr=null,plain=false,src=0x3e,ble=0x21,buf=[],waiter=null,live=false,sn="",mapOK=false,chain=Promise.resolve();
+function onData(e){const d=new Uint8Array(e.target.value.buffer,e.target.value.byteOffset,e.target.value.byteLength);buf.push(...d);
+ for(;;){let i=0;while(i<buf.length-1&&!(buf[i]===0x5a&&buf[i+1]===0xa5))i++;if(i)buf.splice(0,i);if(buf.length<3)return;
+  const n=buf[2]+(plain?9:13);if(buf.length<n)return;const r=Uint8Array.from(buf.splice(0,n));
+  const f=plain?r.slice(0,-2):cr&&cr.dec(r);if(!f){log("< quadro ignorado");continue}
+  const p={src:f[3],dst:f[4],cmd:f[5],idx:f[6],data:[...f.slice(7)]};
+  if(p.cmd<0x5b&&!(p.src===0x20&&p.idx>=0x10&&p.idx<=0x19&&p.cmd===4))log("< "+hex(f.slice(3)));else log("< cmd "+p.cmd.toString(16)+" idx "+p.idx);
+  if(waiter&&waiter.ok(p)){const w=waiter;waiter=null;w.res(p)}}}
+async function tx(dst,cmd,idx,data=[]){const f=Uint8Array.from([0x5a,0xa5,data.length,src,dst,cmd,idx,...data]);
+ const o=plain?Uint8Array.from([...f,...sum(f.slice(2))]):cr.enc(f);if(cmd!==0x5c&&cmd!==0x5d)log("> "+hex(f.slice(3)));else log("> cmd "+cmd.toString(16));
+ for(let i=0;i<o.length;i+=20){const c=o.slice(i,i+20);if(wr.properties.writeWithoutResponse&&wr.writeValueWithoutResponse)await wr.writeValueWithoutResponse(c);else await wr.writeValue(c);await sleep(12)}}
+function req(dst,cmd,idx,data,ok,tries=3,ms=900){const run=async()=>{for(let t=0;t<tries;t++){
+  const pr=new Promise(res=>{waiter={ok,res};setTimeout(()=>res(null),ms)});await tx(dst,cmd,idx,data);const r=await pr;waiter=null;if(r)return r}return null};
+ const p=chain.then(run);chain=p.catch(()=>{});return p}
+async function rd(b,i,n=1,tries=2){const o=[];for(let k=0;k<n;k++){const r=await req(b,1,i+k,[2],p=>p.src===b&&p.cmd===4&&p.idx===i+k,tries,700);if(!r||r.data.length<2)return null;o.push(r.data[0],r.data[1])}return o}
+const u=a=>a&&a.reduce((s,b,i)=>s+b*2**(8*i),0),s16=a=>a&&((u(a)<<16)>>16);
+const R=async(i,n)=>u(await rd(0x20,i,n)),B=async i=>rd(0x22,i);
+function status(t){$("st").textContent=t;log("# "+t)}
+let mt;function say(t){$("msg").textContent=t;$("msg").hidden=false;clearTimeout(mt);mt=setTimeout(()=>$("msg").hidden=true,7000)}
+
+async function handshake(name){
+ let init=null;
+ for(const[s,b,fw]of[[0x3d,0x21,FW],[0x3e,0x21,FW],[0x3e,4,FW],[0x3e,4,Z]]){src=s;ble=b;plain=false;buf=[];cr=new NB(name,fw);
+  init=await req(b,0x5b,0,[],p=>p.cmd===0x5b&&p.src===b&&p.data.length>=16,2,1100);if(init)break}
+ if(!init){plain=true;cr=null;buf=[];src=0x3e;const r=await rd(0x20,0x10);if(r)return;throw Error("O patinete não respondeu. Desligue e ligue ele, feche o app da Segway e tente de novo.")}
+ cr.setBle(init.data.slice(0,16));const ser=init.data.slice(16,30),K="chave:"+dev.id;
+ const auth=(n)=>req(ble,0x5d,0,ser,p=>p.cmd===0x5d&&p.idx===1,n,1200);
+ let key=null;try{key=JSON.parse(store.get(K))}catch{}
+ if(key){cr.setApp(Uint8Array.from(key));if(await auth(2))return;cr.setBle(init.data.slice(0,16))}
+ key=key||[...crypto.getRandomValues(new Uint8Array(16))];
+ status("Autorizando");let ok=false;const end=Date.now()+60000;
+ while(!ok&&Date.now()<end){const r=await req(ble,0x5c,0,key,p=>p.cmd===0x5c,1,2000);if(r&&r.idx===1)ok=true;else{say("Aperte o botão de ligar do patinete uma vez, rápido.");if(r)await sleep(1200)}}
+ if(!ok)throw Error("O patinete não autorizou. Tente de novo e aperte o botão de ligar quando o aviso aparecer.");
+ cr.setApp(Uint8Array.from(key));store.set(K,JSON.stringify(key));
+ if(!await auth(4))throw Error("A autorização falhou. Desligue e ligue o patinete e tente de novo.");
+}
+async function connect(){
+ $("go").disabled=true;try{
+  dev=await navigator.bluetooth.requestDevice({acceptAllDevices:true,optionalServices:UART.map(x=>x.s)});
+  dev.addEventListener("gattserverdisconnected",lost);status("Conectando");const g=await dev.gatt.connect();let ok=null;
+  for(const x of UART){try{const s=await g.getPrimaryService(x.s);wr=await s.getCharacteristic(x.w);nt=await s.getCharacteristic(x.n);ok=x;break}catch{}}
+  if(!ok)throw Error("Esse aparelho não parece um Ninebot. Escolha o patinete na lista.");
+  log("# serviço "+(ok===UART[0]?"clássico":"novo"));
+  nt.addEventListener("characteristicvaluechanged",onData);await nt.startNotifications();
+  await handshake($("nm").value.trim()||dev.name||"");$("scan").disabled=false;
+  const s=await rd(0x20,0x10,7);mapOK=!!s;sn=s?String.fromCharCode(...s).replace(/\0/g,""):"";
+  live=true;$("intro").hidden=true;$("panel").hidden=false;$("msg").hidden=true;
+  if(!mapOK){status("Conectado");$("ctl").hidden=true;note("Conectou, mas este modelo usa outro mapa de dados",'Abra "Diagnóstico", toque em "Testar módulos" e depois em "Copiar". Com isso dá pra adaptar o painel ao seu modelo.');return}
+  status("Conectado");log("# série "+sn.slice(0,4)+"…");await settings();loop();
+ }catch(e){log("! "+e.message);if(e.name!=="NotFoundError")say(e.message);try{dev?.gatt.disconnect()}catch{}status("Desconectado")}
+ finally{$("go").disabled=false}}
+function lost(){live=false;waiter&&waiter.res(null);waiter=null;chain=Promise.resolve();$("intro").hidden=false;$("panel").hidden=true;$("ctl").hidden=false;$("diag").hidden=true;$("scan").disabled=true;status("Desconectado")}
+
+/* ---------- Painel ---------- */
+const f1=(x,d=1)=>x==null||Number.isNaN(x)?"–":x.toLocaleString("pt-BR",{minimumFractionDigits:d,maximumFractionDigits:d});
+const M={};function put(k,v){M[k]=v;$("mon").replaceChildren(...Object.entries(M).map(([a,b])=>{const d=document.createElement("div"),t=document.createElement("dt"),x=document.createElement("dd");t.textContent=a;x.textContent=b;d.append(t,x);return d}))}
+function note(t,b,ok){const d=$("diag");d.hidden=false;d.className="note"+(ok?" ok":"");d.replaceChildren(Object.assign(document.createElement("b"),{textContent:t}),b)}
+const REG={mode:0x75,lock:0x72,kers:0x7b,cruise:0x7c,tail:0x7d,norm:0x73,eco:0x74};let S={};
+async function settings(){for(const k in REG)S[k]=await R(REG[k]);S.word=await R(0x1d);S.cap=await R(0xbc);
+ const O="orig:"+sn;if(sn&&!store.get(O))store.set(O,JSON.stringify(Object.fromEntries(Object.keys(REG).map(k=>[k,S[k]]))));
+ for(const k of["mode","lock","kers","cruise","tail"])for(const b of $(k).children)b.setAttribute("aria-pressed",String(S[k]===+b.dataset.v));
+ put("Limite Normal",S.norm==null?"–":f1(S.norm/10)+" km/h");put("Limite ECO",S.eco==null?"–":f1(S.eco/10)+" km/h");
+ const cap=S.cap==null?null:(S.cap&255)/10;$("lim").textContent=cap?Math.round(cap):"–";
+ if(S.word==null)return;
+ if(!(S.word&2048))note("Patinete não ativado","É a ativação que prende ele em 15 km/h. Ative no app oficial da Segway: é grátis e libera a velocidade de fábrica.");
+ else if(S.mode===1)note("Está no modo ECO","O ECO é o modo mais lento. Toque em Sport, ali embaixo, pra liberar a velocidade.");
+ else if(S.word&1)note("Limitador ligado",'Toque em "Desligado" no Limitador de velocidade, ali embaixo.');
+ else note("Sem trava ativa","Ativado, fora do ECO e com o limitador desligado.",true)}
+async function loop(){let n=0;while(live){try{
+ const v=s16(await rd(0x20,0xb5));if(v!=null)$("v").textContent=Math.round(Math.abs(v)/10);
+ const w=s16(await rd(0x20,0xbd));put("Potência agora",w==null?"–":w+" W");
+ if(n%6===0){const b=await R(0xb4);put("Bateria",b==null?"–":b+"%");let x=await B(0x34);put("Tensão",x?f1(u(x)/100)+" V":"–");x=await B(0x33);put("Corrente",x?f1(s16(x)/100)+" A":"–");
+  x=await B(0x35);put("Temp. bateria",x?x[0]-20+" °C":"–");x=await B(0x3b);put("Saúde da bateria",x?u(x)+"%":"–");
+  x=s16(await rd(0x20,0xbb));put("Temp. do patinete",x==null?"–":f1(x/10)+" °C");x=await R(0xb7,2);put("Total rodado",x==null?"–":f1(x/1000)+" km");
+  x=await R(0x25);put("Autonomia",x==null?"–":f1(x/100)+" km");x=await R(0xb0);put("Código de erro",x==null?"–":x?String(x):"Nenhum")}
+ n++;await sleep(350)}catch(e){log("! "+e.message);await sleep(1000)}}}
+function ask(t){return new Promise(r=>{$("dt").textContent=t;const d=$("dlg");$("dy").onclick=()=>{d.close();r(true)};$("dn").onclick=()=>{d.close();r(false)};d.oncancel=()=>r(false);d.showModal()})}
+async function write(k,v){const sp=s16(await rd(0x20,0xb5));if(sp==null)throw Error("Não consegui confirmar que o patinete está parado. Nada foi alterado.");if(sp)throw Error("Pare o patinete antes de mudar ajustes.");
+ const a=await req(0x20,2,REG[k],[v&255,v>>8&255],p=>p.src===0x20&&p.cmd===5,1,1500);await sleep(250);const r=await R(REG[k]);log("# ajuste "+k+"="+v+" lido="+r+(a?"":" sem confirmação"));return r===v}
+let busy=false;async function change(fn){if(busy)return;busy=true;try{await fn()}catch(e){say(e.message)}finally{busy=false}}
+const NO="O patinete não aceitou esse ajuste. O firmware dele bloqueia essa mudança por Bluetooth.";
+for(const k of["mode","lock","kers","cruise","tail"])$(k).onclick=e=>{const b=e.target.closest("button");if(b)change(async()=>{
+ if((k==="mode"&&b.dataset.v==="2"||k==="lock"&&b.dataset.v==="0")&&!await ask("O patinete vai andar mais rápido. Use capacete e teste os freios num lugar vazio primeiro."))return;
+ const ok=await write(k,+b.dataset.v);await settings();say(ok?"Ajuste aplicado.":NO)})};
+$("sl").oninput=()=>$("so").textContent=$("sl").value;
+for(const[id,k,t]of[["setN","norm","Normal"],["setE","eco","ECO"]])$(id).onclick=()=>change(async()=>{const v=+$("sl").value;
+ if(!await ask("Mudar o limite do modo "+t+" para "+v+" km/h? Use capacete e teste os freios num lugar vazio primeiro."))return;const ok=await write(k,v*10);await settings();say(ok?"Limite aplicado. Confira andando com cuidado.":NO)});
+$("undo").onclick=()=>change(async()=>{let o;try{o=JSON.parse(store.get("orig:"+sn))}catch{}if(!o)throw Error("Não há valores originais salvos.");if(!await ask("Voltar todos os ajustes aos valores originais?"))return;
+ let bad=0;for(const k in o)if(o[k]!=null&&o[k]!==S[k]&&!await write(k,o[k]))bad++;await settings();say(bad?bad+" ajuste(s) não voltaram. Tente de novo.":"Valores originais restaurados.")});
+$("go").onclick=connect;$("bye").onclick=()=>dev.gatt.disconnect();
+$("scan").onclick=async()=>{$("scan").disabled=true;for(const b of[1,2,4,6,7,9,0x16,0x20,0x21,0x22,0x23]){const h=[];for(const i of[0x10,0x1a,0x26,0x48,0x93]){const r=await rd(b,i,1,1);if(r)h.push(i.toString(16)+"="+hex(r))}log("módulo "+b.toString(16)+": "+(h.join("  ")||"sem resposta"))}$("scan").disabled=!live;say("Teste concluído. Toque em Copiar e me mande.")};
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText(logs.join("\n"));say("Copiado.")}catch{const r=document.createRange();r.selectNodeContents($("log"));const s=getSelection();s.removeAllRanges();s.addRange(r);say("Texto selecionado. Toque nele e escolha Copiar.")}};
+if(!navigator.bluetooth){$("nobt").hidden=false;$("go").disabled=true}
+</script>
+</body>
+</html>
